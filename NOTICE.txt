@@ -1,0 +1,17 @@
+ZabanFlyASR 1.0 — experimental on-device speech recognition for Android
+
+No speech model, Telegram application code, or Telegram runtime is bundled.
+The models in this catalog are third-party files. The publisher identifies
+TinyASR code and models as GPL-3.0-or-later. Review those terms separately
+before redistributing weights or shipping a product.
+https://huggingface.co/TelegramMessenger/TinyASR
+https://huggingface.co/TelegramMessenger/TinyASR/blob/main/LICENSE
+
+Technical references for format compatibility and model mathematics
+https://github.com/k2-fsa/icefall/tree/master/egs/librispeech/ASR/zapformer
+https://github.com/0xShug0/audio.cpp
+https://github.com/dkaraush/tinyasr
+https://huggingface.co/TelegramMessenger/TinyASR/tree/main/train
+
+The code uses the Android platform and zlib. Android NDK notices accompany
+compiled binaries in META-INF/zabanfly-voice/NDK-NOTICE.txt and APK assets.

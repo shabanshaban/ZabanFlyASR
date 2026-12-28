@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>ir.zabanfly</groupId>
+    <artifactId>asr</artifactId>
+    <version>1.0.0</version>
+    <packaging>aar</packaging>
+    <name>ZabanFlyASR</name>
+    <description>Offline speech recognition with user-selectable language packs for Android</description>
+    <url>https://github.com/shabanshaban/ZabanFlyASR</url>
+</project>
