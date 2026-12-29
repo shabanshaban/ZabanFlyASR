@@ -18,3 +18,9 @@
 build/
 .cxx/
 .externalNativeBuild/
+
+!vendor/tinyasr/models/*.gz
+/target/
+
+__pycache__/
+/mirror/

@@ -1,27 +1,31 @@
-# Verification for 1.0.0
+# 2.0.0 verification
 
-- Matched the compressed size and SHA-256 of all 38 ASR packs to the TelegramMessenger/TinyASR catalog at revision `7a22af6ecb5b28aab96afb92be6b528b079a4d7d`.
-- Opened every pack with the Java API and desktop JNI build using `-Xcheck:jni`. Verified all 94 distinct language and variant codes were accepted for silence. Executed the encoder and decoder on a synthetic test signal with the last code in each pack. This verifies execution only.
-- Checked rejected languages, short clips, closed sessions, corrupted input, import cancellation, offline reuse and removal. Ran the Java downloader for `en-fa` and verified all 30,111,631 bytes against the expected SHA-256.
-- Ran speech samples through the native desktop build in English, Persian, Russian, Spanish, French, German, Turkish, Arabic, Mandarin, Dutch, Vietnamese and Hungarian. The two Persian packs both returned a transcript. Sample audio came from Flite and the public [Piper samples](https://huggingface.co/rhasspy/piper-voices). No audio is included.
-- These are smoke tests. Outputs included recognition errors. There is no measured word error rate, parity guarantee with another app, or device-specific performance claim.
-- Built and verified the test APK with Android Build Tools 35.0.0. Checked JNI exports, 16 KiB ELF load alignment and matching AAR/APK native libraries for all three ABIs. The UI, microphone, system file picker and Android network flow still require on-device testing.
+Tests used the vendored TinyASR C API v10, the JNI adapter and the public Java API on Linux x86_64. No audio recordings or downloaded ASR packs are committed.
 
-## Desktop checks
+| Check | Observed result |
+|---|---|
+| Catalog | All 38 original compressed files passed byte-length and SHA-256 checks and loaded. All 94 distinct codes including dialect and script variants accepted silence. |
+| Store | Import, cancellation, corrupted data rejection, cached reuse, delete, and HTTPS download of en-fa (30,111,631 bytes) passed. Offline mirror copied and verified all 38 packs. |
+| Speech | On separate short synthesized English and Persian speech samples, TinyLID selected en and fa. Both file and simulated live input produced text, word times and live partial updates. Some Persian words were imperfect. |
+| Long file | Over 30 seconds of repeated English speech fed in chunks. The final word extended past the previous 15-second cutoff. |
+| Lifecycle | Invalid codes, invalid audio ranges, overlapping streams and use after close rejected. Repeat close safe. |
+| Integration | Gradle 8.14.4 resolved the local Maven coordinate and matched the AAR byte for byte. Kotlin 2.0.21 compiled Example.kt against the packaged classes.jar and transcribed English through the host JNI build. |
+| Packaging | Compared APK and AAR resources and native libraries. All three ABIs have 16 KiB ELF LOAD alignment and seven exported JNI methods. APK checked with zipalign and apksigner (v1, v2, v3). |
 
-Build an executable with a C++17 compiler and zlib. Supply your own pack and mono 16 kHz signed 16-bit little-endian raw PCM.
+This is a compatibility and functional smoke test. Recognition accuracy across languages, physical microphone input, Android runtime behavior, memory use, latency and battery consumption still need device testing.
 
-```bash
-g++ -std=c++17 -O3 -ffast-math -Isrc src/voice.cpp tests/cli.cpp -lz -o /tmp/zf-voice
-/tmp/zf-voice /path/en-fa.tzf.gz fa /path/recording.pcm
+## Repeat on Linux
+
+Use the build environment in the README plus g++, zlib headers and a host-only org.json jar (tested with 20250107). Android supplies its own org.json. Place en.pcm and fa.pcm clips next to the 38 packs. Use clean spoken English and Persian, 6–15 seconds each, mono 16 kHz signed PCM16 little-endian, without WAV headers. Speech checks are skipped if either file is absent.
+
+```sh
+JSON_JAR=/absolute/path/to/json.jar NETWORK_TEST=1 ./tests/host.sh /absolute/path/to/packs
+python3 tests/check_package.py
 ```
 
-With a full Linux JDK and its JAVA_HOME set, run the catalog tests from the project root. Supply the catalog files in a directory under their original names. NetworkCheck is an optional live download.
+## Device checklist
 
-```bash
-mkdir -p build/check
-g++ -std=c++17 -O3 -ffast-math -fPIC -shared -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" src/voice.cpp src/bridge.cpp -lz -o build/check/libzfvoice.so
-javac --release 8 -encoding UTF-8 -d build/check android/ir/zabanfly/voice/*.java tests/*.java
-java -Xcheck:jni -Djava.library.path=build/check -cp build/check Check /path/to/models
-java -cp build/check NetworkCheck en-fa
-```
+1. Install the demo, decline microphone access once, then grant it. Download en-fa or import it from a file.
+2. In airplane mode, record separate English and Persian clips in automatic mode. Compare live and final text. Repeat short clips with a fixed language.
+3. Try a recording longer than 30 seconds, stop, copy the result, and start another. Test background cancellation during recording.
+4. Switch packs, relaunch offline, delete a pack and cancel a fresh download. Verify that the previous verified files survive a failed transfer.

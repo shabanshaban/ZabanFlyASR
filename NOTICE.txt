@@ -1,17 +1,19 @@
-ZabanFlyASR 1.0 — experimental on-device speech recognition for Android
+ZabanFlyASR 2.0.0 | Android library and test application
 
-No speech model, Telegram application code, or Telegram runtime is bundled.
-The models in this catalog are third-party files. The publisher identifies
-TinyASR code and models as GPL-3.0-or-later. Review those terms separately
-before redistributing weights or shipping a product.
-https://huggingface.co/TelegramMessenger/TinyASR
-https://huggingface.co/TelegramMessenger/TinyASR/blob/main/LICENSE
+This release integrates the unmodified TinyASR Rust runtime and C headers at
+https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+The Android/JNI integration, model manager, build scripts and demo are separate
+ZabanFlyASR components. No Telegram app, session or cloud API is required.
 
-Technical references for format compatibility and model mathematics
-https://github.com/k2-fsa/icefall/tree/master/egs/librispeech/ASR/zapformer
-https://github.com/0xShug0/audio.cpp
-https://github.com/dkaraush/tinyasr
-https://huggingface.co/TelegramMessenger/TinyASR/tree/main/train
+TinyASR (including TinyLID, TinyPar and the catalogued language models) is
+released under Apache License 2.0. See Apache-2.0.txt in the distribution
+and vendor/tinyasr/LICENSE in the source. The original model credits and
+training-data references are in vendor/tinyasr/README.md.
+Language packs are downloaded separately from the following revision or a
+byte-identical mirror. Retain applicable notices with redistributed copies.
+https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239
 
-The code uses the Android platform and zlib. Android NDK notices accompany
-compiled binaries in META-INF/zabanfly-voice/NDK-NOTICE.txt and APK assets.
+Voice activity detection uses Silero VAD, copyright Silero Team (MIT).
+https://github.com/snakers4/silero-vad — see SILERO-LICENSE.txt.
+Compiled distributions include notices for the Rust standard library
+and the Android NDK in assets/zabanfly-asr/. Android supplies zlib and org.json.

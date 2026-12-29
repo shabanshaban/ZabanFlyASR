@@ -9,9 +9,9 @@ import java.util.*;
 /** Synchronous model store. Use on an I/O worker. One trusted catalog for every host app. */
 public final class VoiceModels {
     public static final String SOURCE = "https://huggingface.co/TelegramMessenger/TinyASR/" +
-                                        "resolve/7a22af6ecb5b28aab96afb92be6b528b079a4d7d/models/";
+                                        "resolve/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/";
     private static final String MIRROR =
-        "https://raw.githubusercontent.com/dkaraush/tinyasr/main/models/";
+        "https://raw.githubusercontent.com/dkaraush/tinyasr/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/models/";
     public static final class Pack {
         public final String id, fileName, sha256;
         public final long bytes;
@@ -246,7 +246,7 @@ public final class VoiceModels {
                 c.setConnectTimeout(15000);
                 c.setReadTimeout(30000);
                 c.setRequestProperty("Accept-Encoding", "identity");
-                c.setRequestProperty("User-Agent", "ZabanFlyASR/1.0 Android");
+                c.setRequestProperty("User-Agent", "ZabanFlyASR/2.0 Android");
                 c.setInstanceFollowRedirects(false);
                 int status = c.getResponseCode();
                 if (status == 301 || status == 302 || status == 303 || status == 307 ||

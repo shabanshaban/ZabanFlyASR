@@ -1,11 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ir.zabanfly.voice.universal" android:versionCode="1" android:versionName="1.0">
-    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
+    package="ir.zabanfly.voice.v2" android:versionCode="2" android:versionName="2.0.0">
+    <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="36"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="true"/>
     <application android:theme="@android:style/Theme.Material.Light.NoActionBar"
-        android:label="ZabanFly Voice" android:allowBackup="false"
+        android:label="ZabanFly Voice 2" android:allowBackup="false"
         android:extractNativeLibs="true" android:supportsRtl="true">
         <activity android:name=".TestVoice" android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize">

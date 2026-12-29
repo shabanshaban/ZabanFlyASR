@@ -1,4 +1,4 @@
-package ir.zabanfly.voice.universal;
+package ir.zabanfly.voice.v2;
 
 import android.Manifest;
 import android.app.Activity;
@@ -14,7 +14,8 @@ import android.media.AudioRecord;
 import android.media.MediaRecorder;
 import android.net.Uri;
 import android.os.Bundle;
-import android.os.SystemClock;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -28,6 +29,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Locale;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -47,6 +51,7 @@ public final class TestVoice extends Activity {
     private volatile boolean aborting, dead;
     private boolean transferring;
     private Spinner languages;
+    private final ArrayList<String> modes = new ArrayList<>();
     private volatile boolean stop, cancel;
     private boolean ready, recording, busy;
     private int dp(int v) {
@@ -104,15 +109,15 @@ public final class TestVoice extends Activity {
         panel.setPadding(dp(22), dp(26), dp(22), dp(30));
         page.addView(panel);
         setContentView(page);
-        TextView brand = label("ZABAN FLY   /   VOICE TEST", 13, BLUE, 0, true);
+        TextView brand = label("ZABAN FLY   /   VOICE 2.0", 13, BLUE, 0, true);
         brand.setGravity(Gravity.LEFT);
         brand.setTextDirection(View.TEXT_DIRECTION_LTR);
-        label("تبدیل ویس به متن", 26, INK, 14, true);
+        label("تبدیل زندهٔ صدا به متن", 26, INK, 14, true);
         label("صدا فقط روی گوشی پردازش می‌شود و ذخیره نمی‌شود.",
             14, MUTED, 6, false);
         browse = button("دانلود و مدیریت مدل‌ها", BLUE, 0xffffffff);
         browse.setOnClickListener(v -> catalog());
-        choose = button("انتخاب فایل از گوشی", LIGHT, BLUE);
+        choose = button("انتخاب فایل مدل از گوشی", LIGHT, BLUE);
         current = label("هنوز مدلی انتخاب نشده", 15, INK, 18, true);
         languages = new Spinner(this, Spinner.MODE_DIALOG);
         languages.setPrompt("زبان گفتار");
@@ -129,8 +134,7 @@ public final class TestVoice extends Activity {
         });
         status = label("یک مدل دانلود کن یا فایل فشردهٔ قبلی رو از گوشی انتخاب کن.", 15, INK, 10, false);
         status.setMinHeight(dp(46));
-        record
-        = button("شروع ضبط", BLUE, 0xffffffff);
+        record = button("شروع ضبط", BLUE, 0xffffffff);
         label("متن تشخیص‌داده‌شده", 14, MUTED, 20, true);
         transcript = label("", 20, INK, 9, false);
         transcript.setMinHeight(dp(100));
@@ -139,6 +143,13 @@ public final class TestVoice extends Activity {
         transcript.setPadding(dp(14), dp(14), dp(14), dp(14));
         transcript.setTextAlignment(View.TEXT_ALIGNMENT_TEXT_START);
         transcript.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        Button copy = button("کپی متن", LIGHT, BLUE);
+        copy.setOnClickListener(v -> {
+            if (transcript.length() == 0) return;
+            ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+            clipboard.setPrimaryClip(ClipData.newPlainText("ZabanFly", transcript.getText().toString()));
+            if (!busy) status.setText("متن کپی شد.");
+        });
         choose.setOnClickListener(v -> {
             Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                            .setType("*/*")
@@ -152,8 +163,7 @@ public final class TestVoice extends Activity {
         record.setOnClickListener(v -> {
             if (recording) {
                 stop = true;
-                record.setEnabled(false)
-                ;
+                record.setEnabled(false);
                 return;
             }
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
@@ -162,8 +172,7 @@ public final class TestVoice extends Activity {
                 return;
             }
             startClip();
-        })
-        ;
+        });
         controls();
         Pack last = VoiceModels.find(prefs.getString("pack", null));
         if (last != null && store.installed(last))
@@ -258,14 +267,10 @@ public final class TestVoice extends Activity {
         languages.setEnabled(!busy);
         bar.setVisibility(transferring ? View.VISIBLE : View.GONE);
         abort.setVisibility(transferring ? View.VISIBLE : View.GONE);
-        record.setEnabled((ready && !busy) || recording)
-        ;
-        record.setAlpha(record.isEnabled() ? 1f : .45f)
-        ;
-        record.setText(recording ? "پایان ضبط" : "شروع ضبط")
-        ;
-        record.setBackground(fill(recording ? 0xffb03548 : BLUE))
-        ;
+        record.setEnabled((ready && !busy) || recording);
+        record.setAlpha(record.isEnabled() ? 1f : .45f);
+        record.setText(recording ? "پایان ضبط" : "شروع ضبط");
+        record.setBackground(fill(recording ? 0xffb03548 : BLUE));
     }
     private TextView item(String text, int size, int color) {
         TextView t = new TextView(this);
@@ -473,9 +478,12 @@ public final class TestVoice extends Activity {
         busy = false;
         transferring = false;
         current.setText("زبان گفتار  ·  \u200e" + p.id);
-        int selected = p.languages.indexOf(
-            prefs.getString("lang." + p.id, p.id.equals("en-fa") ? "fa" : p.languages.get(0)));
+        modes.clear();
+        if (p.languages.size() > 1) modes.add(OfflineVoice.AUTO);
+        modes.addAll(p.languages);
+        int selected = modes.indexOf(prefs.getString("lang." + p.id, modes.get(0)));
         ArrayList<String> labels = new ArrayList<>();
+        if (modes.size() > p.languages.size()) labels.add("تشخیص خودکار زبان");
         for (String code : p.languages) labels.add(name(code) + "   ·   \u200e" + code);
         languages.setOnItemSelectedListener(null);
         languages.setAdapter(
@@ -484,14 +492,14 @@ public final class TestVoice extends Activity {
         languages.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onNothingSelected(AdapterView<?> v) {}
             public void onItemSelected(AdapterView<?> v, View child, int i, long id) {
-                if (active == p && i >= 0 && i < p.languages.size())
-                    prefs.edit().putString("lang." + p.id, p.languages.get(i)).apply();
+                if (active == p && i >= 0 && i < modes.size())
+                    prefs.edit().putString("lang." + p.id, modes.get(i)).apply();
             }
         });
         prefs.edit().putString("pack", p.id).apply();
         transcript.setText("");
         controls();
-        status.setText("آمادهٔ ضبط تا ۱۵ ثانیه");
+        status.setText("آمادهٔ ضبط هستی. برای جمله‌های کوتاه، زبان را انتخاب کن.");
     }
     private void load(Pack pack, Uri uri, boolean download) {
         if (busy || dead)
@@ -562,83 +570,112 @@ public final class TestVoice extends Activity {
         });
     }
     private void startClip() {
-        if (busy || !ready)
-            return;
-        final String language = active.languages.get(languages.getSelectedItemPosition());
-        stop = false;
-        cancel = false;
-        recording = true;
-        busy = true;
+        if (busy || !ready || languages.getSelectedItemPosition() < 0) return;
+        final String language = modes.get(languages.getSelectedItemPosition());
+        stop = cancel = false;
+        recording = busy = true;
         controls();
         transcript.setText("");
         status.setText("در حال ضبط…");
         worker.execute(() -> {
             String result = "", message;
             try {
-                short[] pcm = capture();
-                runOnUiThread(() -> {
-                    recording = false;
-                    controls();
-                    status.setText("در حال تبدیل صدا به متن…");
-                });
-                if (cancel)
+                OfflineVoice.Result r = capture(language);
+                if (cancel || r == null) {
                     message = "ضبط لغو شد.";
-                else if (pcm.length < 3200)
-                    message = "زمان ضبط خیلی کوتاه بود. دوباره امتحان کن.";
-                else {
-                    result = engine.transcribe(pcm, language);
-                    message = result.isEmpty() ? "صدایی تشخیص داده نشد. دوباره امتحان کن."
-                                               : "آمادهٔ ضبط جملهٔ بعدی";
+                } else {
+                    result = r.text;
+                    message = r.text.isEmpty() ? "گفتاری تشخیص داده نشد. دوباره امتحان کن."
+                            : "پایان ضبط  ·  " + name(r.language) + "  ·  " + r.words.size() + " واژه";
                 }
             } catch (Exception e) {
-                message = "ضبط یا پردازش انجام نشد. میکروفون را بررسی کن.";
+                message = "ضبط یا پردازش انجام نشد. میکروفون و فضای آزاد را بررسی کن.";
             }
             final String output = result, state = message;
             runOnUiThread(() -> {
-                recording = false;
-                busy = false;
+                if (dead) return;
+                recording = busy = false;
                 controls();
                 transcript.setText(output);
                 status.setText(state);
             });
         });
     }
-    private short[] capture() throws IOException {
+
+    // AudioRecord has its own thread so a long full-context decode cannot block the mic.
+    private OfflineVoice.Result capture(String language) throws Exception {
+        ArrayBlockingQueue<short[]> queue = new ArrayBlockingQueue<>(200);
+        FutureTask<Void> producer = new FutureTask<>(() -> {
+            readMic(queue);
+            return null;
+        });
+        try (OfflineVoice.Stream stream = engine.startStream(language)) {
+            Thread mic = new Thread(producer, "ZabanFly-mic");
+            mic.start();
+            try {
+                String previous = "";
+                int samples = 0, seconds = -1;
+                while (!cancel && (!producer.isDone() || !queue.isEmpty())) {
+                    short[] block = queue.poll(150, TimeUnit.MILLISECONDS);
+                    if (block == null) continue;
+                    OfflineVoice.Result r = stream.push(block);
+                    samples += block.length;
+                    int elapsed = samples / OfflineVoice.SAMPLE_RATE;
+                    if (elapsed != seconds || !previous.equals(r.text)) {
+                        previous = r.text;
+                        seconds = elapsed;
+                        String mode = r.language.isEmpty() ? "تشخیص زبان…" : name(r.language);
+                        String time = String.format(new Locale("fa"), "%d:%02d", elapsed/60, elapsed%60);
+                        runOnUiThread(() -> {
+                            if (dead || cancel) return;
+                            transcript.setText(r.text);
+                            status.setText(stop ? "در حال تکمیل متن…" : "ضبط  ·  " + time + "  ·  " + mode);
+                        });
+                    }
+                }
+                producer.get();
+                if (cancel) return null;
+                runOnUiThread(() -> {
+                    if (dead) return;
+                    recording = false;
+                    controls();
+                    status.setText("در حال تکمیل متن…");
+                });
+                return stream.finish();
+            } finally {
+                stop = true;
+                mic.join();
+            }
+        }
+    }
+
+    private void readMic(ArrayBlockingQueue<short[]> queue) throws IOException {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO);
         int mono = AudioFormat.CHANNEL_IN_MONO, type = AudioFormat.ENCODING_PCM_16BIT;
         int bytes = AudioRecord.getMinBufferSize(16000, mono, type);
-        if (bytes <= 0)
-            throw new IOException();
-        AudioRecord source =
-            new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, mono, type, Math.max(bytes, 8192));
-        short[] pcm = new short[OfflineVoice.MAX_SAMPLES];
-        int n = 0;
+        if (bytes <= 0) throw new IOException("Audio input unavailable");
+        AudioRecord source = new AudioRecord(MediaRecorder.AudioSource.MIC, 16000, mono, type,
+                                             Math.max(bytes, 16384));
         try {
-            if (source.getState() != AudioRecord.STATE_INITIALIZED)
-                throw new IOException();
+            if (source.getState() != AudioRecord.STATE_INITIALIZED) throw new IOException("No mic");
+            if (stop) return;
             source.startRecording();
-            long limit = SystemClock.elapsedRealtime() + 16000;
-            int elapsed = 0;
-            while (!stop && n < pcm.length && SystemClock.elapsedRealtime() < limit) {
-                int length = source.read(pcm, n, Math.min(640, pcm.length - n));
-                if (length < 1)
-                    throw new IOException();
-                n += length;
-                if (n / 16000 != elapsed) {
-                    elapsed = n / 16000;
-                    final String msg =
-                        String.format(new Locale("fa"), "در حال ضبط…  %d از ۱۵ ثانیه", elapsed);
-                    runOnUiThread(() -> status.setText(msg));
-                }
+            if (source.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING)
+                throw new IOException("Microphone unavailable");
+            while (!stop) {
+                short[] chunk = new short[2560];
+                int n = source.read(chunk, 0, chunk.length);
+                if (n < 1) throw new IOException("Microphone read failed");
+                if (!queue.offer(n == chunk.length ? chunk : Arrays.copyOf(chunk, n)))
+                    throw new IOException("Decoder cannot keep up with microphone");
             }
         } finally {
             try {
-                if (source.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
-                    source.stop();
+                if (source.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) source.stop();
             } finally {
                 source.release();
             }
         }
-        return Arrays.copyOf(pcm, n);
     }
     @Override
     protected void onPause() {
